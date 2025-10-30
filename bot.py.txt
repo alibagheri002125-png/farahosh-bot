@@ -1,0 +1,182 @@
+import os
+import logging
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, KeyboardButton, ReplyKeyboardMarkup, ReplyKeyboardRemove
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes
+
+# تنظیمات لاگ
+logging.basicConfig(
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    level=logging.INFO
+)
+
+# 🔹 اطلاعات ربات - از متغیرهای محیطی
+BOT_TOKEN = os.environ.get('BOT_TOKEN', "8072668801:AAEwWCx21kFNtPFlNqV0-CP8BnGSD3EnNYI")
+ADMIN_CHAT_ID = os.environ.get('ADMIN_CHAT_ID', "123456789")
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    keyboard = [
+        [InlineKeyboardButton("👨‍🎓 دانش آموز هستم", callback_data='student')],
+        [InlineKeyboardButton("👨‍👩‍👧 والدین دانش آموز هستم", callback_data='parent')]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    await update.message.reply_text(
+        "👋 سلام! به ربات آموزشی **گروه آموزشی فراهوش** خوش آمدید.\n\n"
+        "🎯 ما اینجا هستیم تا به شما در رسیدن به اهدافتان کمک کنیم.\n\n"
+        "لطفاً گزینه مناسب خود را انتخاب کنید:",
+        reply_markup=reply_markup
+    )
+
+async def handle_main_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    user_type = query.data
+    context.user_data['user_type'] = user_type
+    
+    keyboard = [
+        [InlineKeyboardButton("📋 مشاوره و برنامه رایگان", callback_data='consultation')],
+        [InlineKeyboardButton("📝 آزمون رایگان", callback_data='exam')],
+        [InlineKeyboardButton("📚 جزوه و کتاب رایگان", callback_data='book')],
+        [InlineKeyboardButton("🎥 ویدیو آموزشی رایگان", callback_data='video')]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    user_type_persian = "دانش‌آموز" if user_type == 'student' else "والدین"
+    
+    await query.edit_message_text(
+        f"✅ شما به عنوان **{user_type_persian}** انتخاب شدید.\n\n"
+        "🎁 **خدمات رایگان گروه آموزشی فراهوش:**\n\n"
+        "• 📋 **مشاوره و برنامه** - برنامه‌ریزی شخصی‌سازی شده\n"
+        "• 📝 **آزمون رایگان** - سنجش سطح علمی\n"
+        "• 📚 **جزوه و کتاب** - منابع آموزشی کامل\n"
+        "• 🎥 **ویدیو آموزشی** - تدریس مفهومی\n\n"
+        "لطفاً خدمت مورد نظر خود را انتخاب کنید:",
+        reply_markup=reply_markup
+    )
+
+async def handle_service_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    service = query.data
+    context.user_data['service'] = service
+    
+    service_names = {
+        'consultation': 'مشاوره و برنامه رایگان',
+        'exam': 'آزمون رایگان', 
+        'book': 'جزوه و کتاب رایگان',
+        'video': 'ویدیو آموزشی رایگان'
+    }
+    context.user_data['service_name'] = service_names[service]
+    
+    await query.edit_message_text(
+        f"🎯 **{service_names[service]}**\n\n"
+        "👤 برای شروع، لطفاً اطلاعات زیر را ارسال کنید:\n\n"
+        "📝 **نام و نام خانوادگی، رشته، مقطع تحصیلی**\n\n"
+        "✨ **مثال:**\n"
+        "`محمد احمدی، ریاضی، یازدهم`"
+    )
+
+async def handle_user_info(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_info = update.message.text
+    context.user_data['user_info'] = user_info
+    
+    await update.message.reply_text(
+        "🔒 **اطلاعات امنیتی**\n\n"
+        "برای اینکه **مشاورین گروه آموزشی فراهوش** بتوانند با شما تماس بگیرند و خدمات رایگان ارائه دهند، نیاز به شماره تماس داریم.\n\n"
+        "✅ **مزایای ارسال خودکار شماره:**\n"
+        "• 🚀 **سریع و بدون خطا**\n"
+        "• 🔒 **مطمئن و امن**\n"
+        "• 📞 **همان شماره ثبت شده در تلگرام**\n\n"
+        "🛡️ **تضمین حریم خصوصی:**\n"
+        "• شماره تماس شما **فقط برای تماس مشاورین** استفاده می‌شود\n"
+        "• اطلاعات شما **نزد ما محفوظ** می‌ماند\n"
+        "• هرگونه استفاده غیرمجاز **جرم محسوب** می‌شود\n\n"
+        "📞 با اطمینان کامل شماره خود را ارسال کنید:"
+    )
+    
+    contact_button = KeyboardButton("📞 ارسال شماره تماس برای تماس مشاورین", request_contact=True)
+    keyboard = [[contact_button]]
+    
+    reply_markup = ReplyKeyboardMarkup(
+        keyboard, 
+        resize_keyboard=True,
+        one_time_keyboard=True,
+        input_field_placeholder="برای ارسال شماره کلیک کنید"
+    )
+    
+    await update.message.reply_text(
+        "لطفاً روی دکمه زیر کلیک کنید:",
+        reply_markup=reply_markup
+    )
+
+async def handle_contact(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    contact = update.message.contact
+    phone_number = contact.phone_number
+    user = update.message.from_user
+    
+    user_type = context.user_data.get('user_type', 'نامشخص')
+    service_name = context.user_data.get('service_name', 'نامشخص')
+    user_info = context.user_data.get('user_info', 'نامشخص')
+    
+    user_type_persian = "دانش‌آموز" if user_type == 'student' else "والدین"
+    
+    admin_message = (
+        "📋 **درخواست جدید - گروه آموزشی فراهوش**\n"
+        "────────────────────\n"
+        f"👤 **نوع کاربر:** {user_type_persian}\n"
+        f"🎯 **خدمت درخواستی:** {service_name}\n"
+        f"📛 **اطلاعات کاربر:** {user_info}\n"
+        f"📞 **شماره تماس:** {phone_number}\n"
+        f"🆔 **آیدی کاربر:** @{user.username if user.username else 'ندارد'}\n"
+        f"👤 **نام:** {user.first_name} {user.last_name if user.last_name else ''}\n"
+        "────────────────────\n"
+        "⏰ **فوری - با کاربر تماس بگیرید**"
+    )
+    
+    try:
+        admin_chat_id = int(ADMIN_CHAT_ID)
+        await context.bot.send_message(
+            chat_id=admin_chat_id,
+            text=admin_message,
+            parse_mode='Markdown'
+        )
+    except Exception as e:
+        print(f"❌ خطا در ارسال به ادمین: {e}")
+    
+    success_message = (
+        "🎉 **سپاس از اعتماد و همکاری شما!**\n\n"
+        "✅ **مشاورین گروه آموزشی فراهوش در اسرع وقت با شما تماس می‌گیرند**\n"
+        "📞 **بصورت رایگان نیاز شما را برطرف خواهند کرد**\n\n"
+        "📋 **خلاصه درخواست شما:**\n"
+        f"• **خدمت:** {service_name}\n"
+        f"• **شماره تماس:** {phone_number}\n"
+        f"• **اطلاعات:** {user_info}\n\n"
+        "⏰ **زمان تماس:** حداکثر ۲۴ ساعت کاری\n\n"
+        "برای دریافت خدمات بیشتر /start را بزنید."
+    )
+    
+    await update.message.reply_text(
+        success_message,
+        reply_markup=ReplyKeyboardRemove(),
+        parse_mode='Markdown'
+    )
+    
+    context.user_data.clear()
+
+def main():
+    application = Application.builder().token(BOT_TOKEN).build()
+    
+    application.add_handler(CommandHandler("start", start))
+    application.add_handler(CallbackQueryHandler(handle_main_choice, pattern='^(student|parent)$'))
+    application.add_handler(CallbackQueryHandler(handle_service_choice, pattern='^(consultation|exam|book|video)$'))
+    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_user_info))
+    application.add_handler(MessageHandler(filters.CONTACT, handle_contact))
+    
+    print("🤖 ربات گروه آموزشی فراهوش در حال اجراست...")
+    print("🌐 نسخه سرور - همیشه آنلاین")
+    application.run_polling()
+
+if __name__ == '__main__':
+    main()
